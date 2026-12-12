@@ -31,6 +31,7 @@ export function createImageBanks() {
     // 中二
     bgs: {},
     logos: {},
+    logosOriginal: {},
     chuniTitleTextures: {},
     // 舞萌
     logosMai: {},

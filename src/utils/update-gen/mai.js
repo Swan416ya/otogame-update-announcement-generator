@@ -187,10 +187,11 @@ function blit(ctx, img, ...args) {
 const logoOutlineMasks = new WeakMap()
 
 /** 按透明像素轮廓绘制实色外描边，不给素材本身加模糊或发光。 */
-function blitOutlined(ctx, img, x, y, w, h, color = '#ffffff', outline = 4) {
+function blitOutlined(ctx, img, x, y, w, h, color = '#ffffff', outline = 4, shadow = null) {
   if (!img || !(img.width > 0)) return
   let cached = logoOutlineMasks.get(img)
-  if (!cached || cached.color !== color) {
+  const cacheKey = JSON.stringify([w, h, color, outline, shadow])
+  if (!cached || cached.key !== cacheKey) {
     const mask = document.createElement('canvas')
     mask.width = img.naturalWidth || img.width
     mask.height = img.naturalHeight || img.height
@@ -199,14 +200,37 @@ function blitOutlined(ctx, img, x, y, w, h, color = '#ffffff', outline = 4) {
     mc.globalCompositeOperation = 'source-in'
     mc.fillStyle = color
     mc.fillRect(0, 0, mask.width, mask.height)
-    cached = { color, mask }
+    // 在最终尺寸的两倍分辨率合成完整描边，阴影沿描边轮廓投下。
+    const border = document.createElement('canvas')
+    border.width = Math.ceil((w + outline * 2) * 2)
+    border.height = Math.ceil((h + outline * 2) * 2)
+    const bc = border.getContext('2d')
+    bc.scale(2, 2)
+    bc.drawImage(mask, outline, outline, w, h)
+    for (let i = 0; i < 48; i++) {
+      const angle = i * Math.PI * 2 / 48
+      bc.drawImage(mask, outline + Math.cos(angle) * outline, outline + Math.sin(angle) * outline, w, h)
+    }
+    let shadowMask = null
+    if (shadow) {
+      shadowMask = document.createElement('canvas')
+      shadowMask.width = border.width
+      shadowMask.height = border.height
+      const sc = shadowMask.getContext('2d')
+      sc.drawImage(border, 0, 0)
+      sc.globalCompositeOperation = 'source-in'
+      sc.fillStyle = shadow.color
+      sc.fillRect(0, 0, shadowMask.width, shadowMask.height)
+    }
+    cached = { key: cacheKey, border, shadowMask }
     logoOutlineMasks.set(img, cached)
   }
-  // 多方向叠画剪影，形成均匀而清晰的实边。
-  for (let i = 0; i < 20; i++) {
-    const angle = i * Math.PI * 2 / 20
-    ctx.drawImage(cached.mask, x + Math.cos(angle) * outline, y + Math.sin(angle) * outline, w, h)
+  const bw = cached.border.width / 2
+  const bh = cached.border.height / 2
+  if (cached.shadowMask) {
+    ctx.drawImage(cached.shadowMask, x - outline, y - outline + shadow.dy, bw, bh)
   }
+  ctx.drawImage(cached.border, x - outline, y - outline, bw, bh)
   ctx.drawImage(img, x, y, w, h)
 }
 /** 等比贴图：素材按自身比例缩放到矩形内并居中，目标框比例与素材不符时也不会拉伸变形 */
@@ -544,8 +568,9 @@ export const MAI_VERSIONS = {
                   decoRect: { x: 1500, y: 150, w: 420, h: 51.6 },
                   title: MAI_TITLE_PINK },
   circle:       { label: 'maimaiでらっくす CiRCLE',        family: 'circle', logo: logoCircle, tint: ['#ffd6f2', '#ffb3e6'],
-                  cnLogo: true, cnLogoKey: 'maiCn2027Logo', cnLogoRect: { x: 29, y: 5, w: 210 },
-                  cnLogoOutline: { color: '#ffffff', width: 4.5 }, headerCnSwap: true },
+                  // 按国服正式公告的 2051px 参考图折算至 1920px：蓝色主体左缘约 34px、宽约 178px。
+                  cnLogo: true, cnLogoKey: 'maiCn2027Logo', cnLogoRect: { x: 29, y: 5, w: 191 },
+                  cnLogoOutline: { color: '#ffffff', width: 9.4, shadow: { color: '#ef28cc', dy: 8.4 } }, headerCnSwap: true },
   circleplus:   { label: 'maimaiでらっくす CiRCLE PLUS',   family: 'circleplus', logo: logoCircleplus, tint: ['#ffd6f2', '#ffb3e6'] },
   // MAGiCAL 时代的「楽曲追加」图样尚未公布（版本 2026-09-17 刚稼动），暂用 circle 横幅 + 绿标题近似，待官方图样后校准
   magical:      { label: 'maimaiでらっくす MAGiCAL',       family: 'magical', logo: logoMagical, tint: ['#d19eff', '#9effd1'] }
@@ -2141,7 +2166,7 @@ function renderMaiMagical(ctx, state, imgs, ver, fam) {
     if (logoImg && lr) {
       const h = lr.w * logoImg.height / logoImg.width
       const outline = ver.cnLogoOutline
-      if (outline) blitOutlined(ctx, logoImg, lr.x, lr.y, lr.w, h, outline.color, outline.width)
+      if (outline) blitOutlined(ctx, logoImg, lr.x, lr.y, lr.w, h, outline.color, outline.width, outline.shadow)
       else blit(ctx, logoImg, lr.x, lr.y, lr.w, h)
     }
   }

@@ -11,6 +11,26 @@
  *   都要叠官方同款的顶部条/底部条（MATE 的背景只盖中间，其余版本盖满再叠条）
  */
 import bgMate from '@/assets/update-gen/chuni/bg-mate.webp'
+import { renderStar, STAR_SIZE } from './star'
+import { renderAir } from './air'
+import { renderOriginal } from './original'
+import bgOriginal from '@/assets/update-gen/chuni/bg-original.png'
+import logoOriginal from '@/assets/update-gen/chuni/logo-original.png'
+import logoOriginalPlus from '@/assets/update-gen/chuni/logo-original-plus.png'
+import ribbonOriginal from '@/assets/update-gen/chuni/ribbon-original.png'
+import bgAir from '@/assets/update-gen/chuni/bg-air.png'
+import bgAirPlus from '@/assets/update-gen/chuni/bg-air-plus.png'
+import logoAir from '@/assets/update-gen/chuni/logo-air.png'
+import logoAirPlus from '@/assets/update-gen/chuni/logo-air-plus.png'
+import ribbonAir from '@/assets/update-gen/chuni/ribbon-air.png'
+import ribbonAirPlus from '@/assets/update-gen/chuni/ribbon-air-plus.png'
+import bgStar from '@/assets/update-gen/chuni/bg-star.png'
+import bgStarPlus from '@/assets/update-gen/chuni/bg-star-plus.png'
+import logoStar from '@/assets/update-gen/chuni/logo-star.png'
+import logoStarPlus from '@/assets/update-gen/chuni/logo-star-plus.png'
+import ribbonStar from '@/assets/update-gen/chuni/ribbon-star.png'
+import ribbonStarPlus from '@/assets/update-gen/chuni/ribbon-star-plus.png'
+import bgMatePlus from '@/assets/update-gen/chuni/bg-mate-plus.png'
 import bgLuminous from '@/assets/update-gen/chuni/bg-luminous.webp'
 import bgLuminousPlus from '@/assets/update-gen/chuni/bg-luminous-plus.webp'
 import bgVerse from '@/assets/update-gen/chuni/bg-verse.webp'
@@ -30,6 +50,7 @@ import bgUltimaGlobal from '@/assets/update-gen/chuni/bg-ultima-global-v1.png'
 import textureCrystalTitle from '@/assets/update-gen/chuni/texture-crystal-title-v2.jpg'
 import textureCrystalPlusTitle from '@/assets/update-gen/chuni/texture-crystalplus-title.jpg'
 import logoMate from '@/assets/update-gen/chuni/logo-mate.png'
+import logoMatePlus from '@/assets/update-gen/chuni/logo-mate-plus.png'
 import logoLuminous from '@/assets/update-gen/chuni/logo-luminous.png'
 import logoLuminousPlus from '@/assets/update-gen/chuni/logo-luminous-plus.png'
 import logoVerse from '@/assets/update-gen/chuni/logo-verse.png'
@@ -66,6 +87,24 @@ export const CHUNI_SHARED_ASSETS = {
 
 /** 版本配置：style=legacy|modern；logoRect 无则不画 logo；bgSpecial='mate' 表示背景只盖中间、另叠顶/底条 */
 export const CHUNI_VERSIONS = {
+  original: {
+    style: 'original', label: 'CHUNITHM 初代 / PLUS', bg: bgOriginal, ribbon: ribbonOriginal,
+    originalLogos: { base: logoOriginal, plus: logoOriginalPlus }, canvasSize: STAR_SIZE
+  },
+  air: {
+    style: 'air', label: 'CHUNITHM AIR', bg: bgAir, logo: logoAir, ribbon: ribbonAir, canvasSize: STAR_SIZE
+  },
+  'air-plus': {
+    style: 'air', label: 'CHUNITHM AIR PLUS', bg: bgAirPlus, logo: logoAirPlus,
+    ribbon: ribbonAirPlus, airPlus: true, canvasSize: STAR_SIZE
+  },
+  star: {
+    style: 'star', label: 'CHUNITHM STAR', bg: bgStar, logo: logoStar, ribbon: ribbonStar, canvasSize: STAR_SIZE
+  },
+  'star-plus': {
+    style: 'star', label: 'CHUNITHM STAR PLUS', bg: bgStarPlus,
+    logo: logoStarPlus, ribbon: ribbonStarPlus, starPlus: true, canvasSize: STAR_SIZE
+  },
   amazon: {
     style: 'amazon', label: 'CHUNITHM AMAZON', bg: bgAmazon,
     logo: '/chart-theme/7-chunithm-amazon/logo.webp'
@@ -115,11 +154,19 @@ export const CHUNI_VERSIONS = {
     style: 'modern', label: 'CHUNITHM X-Verse-X', bg: bgXversex, logo: null,
     cnLogo: logoCn2027, cnLogoRect: [1604, 21, 292, 146], cnLabel: '中二节奏 2027'
   },
-  mate: { style: 'modern', label: 'CHUNITHM MATE', bg: bgMate, logo: logoMate, logoRect: [1599, 33, 301, 131], bgSpecial: 'mate' }
+  mate: { style: 'modern', label: 'CHUNITHM MATE', bg: bgMate, logo: logoMate, logoRect: [1599, 33, 301, 131], bgSpecial: 'mate' },
+  'mate-plus': {
+    style: 'modern', label: 'CHUNITHM MATE PLUS', bg: bgMatePlus, logo: logoMatePlus,
+    // 1920×883 背景按原尺寸绘制，含半透明版权栏下方补出的 68px。
+    logoRect: [1574, 20, 333, 154], bgRect: [0, 197, 1920, 883], titleMaxWidth: 1100
+  }
 }
 
 /** 渲染族（CHUNI_VERSIONS[*].style）→ 共享素材清单 */
 const CHUNI_FAMILY_SHARED = {
+  original: [['logoSega', ['logoSega']]],
+  air: [['logoSega', ['logoSega']]],
+  star: [['logoSega', ['logoSega']]],
   amazon: [['logoSega', ['logoSega']]],
   crystal: [['logoSega', ['logoSega']]],
   paradise: [['logoSega', ['logoSega']]],
@@ -167,6 +214,11 @@ export function chuniThemeAssets(version, ui = {}) {
   // 背景必须写在 state.version 对应的键上：renderChuni 用 state.version 取 imgs.bgs[key]。
   add(ver.bg, ['bgs', key])
   if (ver.logo) add(ver.logo, ['logos', key])
+  if (ver.originalLogos) {
+    const variant = ui.originalLogoVariant === 'base' ? 'base' : 'plus'
+    add(ver.originalLogos[variant], ['logosOriginal', variant])
+  }
+  if (ver.ribbon) add(ver.ribbon, ['ribbons', key])
   if (ui.useCnLogo && ver.cnLogo) add(ver.cnLogo, ['logosCn', key])
   if (ver.texture) add(ver.texture, ['chuniTitleTextures', key])
   const shared = CHUNI_FAMILY_SHARED[ver.style] || CHUNI_FAMILY_SHARED.modern
@@ -282,8 +334,8 @@ function drawModernBase(ctx, ver, imgs, globalUltima, useCnLogo) {
     ctx.shadowBlur = 21
     blit(ctx, imgs.bottomBar, 0, 1012, 1920, 68)
     ctx.restore()
-  } else if (ver.bgSpecial === 'mate') {
-    blit(ctx, imgs.bgs.mate, 1, 165, 1919, 936)
+  } else if (ver.bgRect || ver.bgSpecial === 'mate') {
+    blit(ctx, imgs.bgs[ver.key], ...(ver.bgRect || [1, 165, 1919, 936]))
     blit(ctx, imgs.topBar, 0, 0, 1920, 197)
     ctx.save()
     ctx.shadowColor = 'rgba(0,0,0,0.36)'
@@ -395,7 +447,7 @@ function drawModernFooter(ctx, imgs, credit) {
 
 function renderModern(ctx, state, imgs, ver) {
   drawModernBase(ctx, { ...ver, key: state.version }, imgs, state.globalUltima, state.useCnLogo)
-  drawChuniTitle(ctx, state.title, state.globalUltima)
+  drawChuniTitle(ctx, state.title, state.globalUltima, ver.titleMaxWidth)
   drawModernFooter(ctx, imgs, state.credit)
 
   const songs = state.songs
@@ -1117,7 +1169,7 @@ export function calcLegacyLayout(n) {
 
 /** 标题渲染（LEGACY/MODERN 完全共用，官方实测：字号 114、基线 157、纯黄 #FFFF11、
  *  数字字号比 1.17、藏青外圈 7 + 白 keyline 1.6 + 投影） */
-function drawChuniTitle(ctx, title, globalUltima = false) {
+function drawChuniTitle(ctx, title, globalUltima = false, maxWidth = Infinity) {
   const lines = String(title || '').split('\n').filter((l, i, arr) => l.trim() !== '' || arr.length === 1)
   if (!lines.length) lines.push('')
   // ULTIMA 官图为右上角版本 logo 留出的标题安全区更宽，字号也比通常乐曲追加页略小。
@@ -1151,8 +1203,14 @@ function drawChuniTitle(ctx, title, globalUltima = false) {
       chars.push({ ch, x, size })
       x += w + 2
     }
-    const bx = (CANVAS_W - Math.max(x - 2, 0)) / 2
+    const width = Math.max(x - 2, 0)
+    const scaleX = Math.min(1, maxWidth / Math.max(width, 1))
+    const bx = (CANVAS_W - width) / 2
     const by = startY + i * lineHeight
+    lc.save()
+    lc.translate(CANVAS_W / 2, 0)
+    lc.scale(scaleX, 1)
+    lc.translate(-CANVAS_W / 2, 0)
     // 通常模式：藏青外圈 → 白 keyline → 黄填充；全局 ULTIMA：灰蓝外圈 → 白 keyline → 红粉渐变。
     chars.forEach(({ ch, x: cx, size }) => {
       lc.font = fontOf(size)
@@ -1170,6 +1228,7 @@ function drawChuniTitle(ctx, title, globalUltima = false) {
       lc.font = fontOf(size)
       lc.fillText(ch, bx + cx, by)
     })
+    lc.restore()
   })
 
   ctx.save()
@@ -1304,7 +1363,10 @@ export function renderChuni(ctx, state, imgs) {
     drawLoadingFrame(ctx)
     return
   }
-  if (ver.style === 'amazon') renderAmazon(ctx, state, imgs, withKey)
+  if (ver.style === 'original') renderOriginal(ctx, state, imgs, withKey)
+  else if (ver.style === 'air') renderAir(ctx, state, imgs, withKey)
+  else if (ver.style === 'star') renderStar(ctx, state, imgs, withKey)
+  else if (ver.style === 'amazon') renderAmazon(ctx, state, imgs, withKey)
   else if (ver.style === 'crystal') renderCrystal(ctx, state, imgs, withKey)
   else if (ver.style === 'paradise') renderParadise(ctx, state, imgs, withKey)
   else if (ver.style === 'legacy') renderLegacy(ctx, state, imgs, withKey)

@@ -43,6 +43,14 @@
           </select>
         </section>
 
+        <section v-if="isOriginalChuni" class="ug-group">
+          <label class="ug-label" for="ug-original-logo">Logo</label>
+          <select id="ug-original-logo" v-model="originalLogoVariant">
+            <option value="base">CHUNITHM（无印）</option>
+            <option value="plus">CHUNITHM PLUS</option>
+          </select>
+        </section>
+
         <section v-if="supportsGlobalUltima" class="ug-group">
           <label class="ug-check ug-check--ultima">
             <input v-model="globalUltima" type="checkbox" />
@@ -126,6 +134,28 @@
                   <button type="button" class="ug-btn ug-btn--small" title="从本机选图：只在这个浏览器里读取，不会上传到任何服务器" @click="pickFile(s)">本地图片</button>
                   <input ref="fileInputs" type="file" accept="image/*" hidden @change="onFile(s, $event)" />
                 </div>
+              </div>
+              <div v-if="isOriginalChuni" class="ug-song__colors">
+                <button
+                  v-for="(color, index) in ORIGINAL_FRAME_COLORS"
+                  :key="color"
+                  type="button"
+                  class="ug-swatch"
+                  :class="{ on: (s.frameColor || ORIGINAL_FRAME_COLORS[i % ORIGINAL_FRAME_COLORS.length]) === color }"
+                  :style="{ background: color }"
+                  :aria-label="`边框预设色 ${index + 1}`"
+                  @click="s.frameColor = color"
+                />
+                <label class="ug-custom-color">
+                  自定义
+                  <input
+                    type="color"
+                    aria-label="自定义边框颜色"
+                    :value="s.frameColor || ORIGINAL_FRAME_COLORS[i % ORIGINAL_FRAME_COLORS.length]"
+                    @input="s.frameColor = $event.target.value"
+                  />
+                </label>
+                <button type="button" class="ug-btn ug-btn--small" @click="s.frameColor = ''">自动配色</button>
               </div>
               <div v-if="game === 'mai' && !banquetMode" class="ug-song__colors">
                 <button
@@ -217,6 +247,7 @@
 <script setup>
 import { ref, reactive, computed, watch, onMounted, onBeforeUnmount, nextTick, shallowRef } from 'vue'
 import { CHUNI_VERSIONS, renderChuni, chuniThemeAssets, supportsChuniGlobalUltima } from '@/utils/update-gen/chuni'
+import { ORIGINAL_FRAME_COLORS } from '@/utils/update-gen/original'
 import { ensureFonts, getAssetStore } from '@/utils/update-gen/themeAssets'
 // Noto Sans SC / M PLUS 已由 main.js 全局引入；这里只补本页用到而全局没有的 Noto Sans JP 600/900
 import '@fontsource/noto-sans-jp/600.css'
@@ -251,7 +282,7 @@ function loadMaiModule() {
 
 /* ---------- 状态 ---------- */
 const game = ref('chuni')
-const version = ref('mate')
+const version = ref(Object.keys(CHUNI_VERSIONS).at(-1))
 const title = ref('8月2日 乐曲追加！')
 const credit = ref('©SEGA')
 const songs = reactive([])
@@ -261,6 +292,7 @@ const useCnLogo = ref(false)
 const dxLogoVariant = ref('jp')
 const festivalLogoVariant = ref('jp')
 const universeLogoVariant = ref('base')
+const originalLogoVariant = ref('plus')
 const globalUltima = ref(false)
 const banquetMode = ref(false)
 const status = ref('')
@@ -269,9 +301,14 @@ const canvasRef = ref(null)
 const fileInputs = ref([])
 const themeLoading = ref(false)
 const themeProgress = ref({ done: 0, total: 0 })
-const canvasSize = computed(() => game.value === 'chuni' && (version.value === 'amazon' || version.value === 'amazon-plus')
-  ? { width: 1440, height: 1080 }
-  : { width: 1920, height: 1080 })
+const canvasSize = computed(() => {
+  if (game.value === 'chuni') {
+    const size = CHUNI_VERSIONS[version.value]?.canvasSize
+    if (size) return size
+    if (version.value === 'amazon' || version.value === 'amazon-plus') return { width: 1440, height: 1080 }
+  }
+  return { width: 1920, height: 1080 }
+})
 /** 预览区角上的加载提示文案（舞萌渲染器是独立 chunk，加载它时素材清单还是空的） */
 const loadingText = computed(() => {
   if (maiModuleLoading.value) return '正在加载舞萌渲染器…'
@@ -279,6 +316,7 @@ const loadingText = computed(() => {
   return total ? `正在加载素材 ${done}/${total}…` : '正在加载素材…'
 })
 let songSeq = 0
+
 
 function shortVersionLabel(label) {
   return String(label || '')
@@ -308,6 +346,7 @@ const versionList = computed(() => {
   return out
 })
 const supportsGlobalUltima = computed(() => game.value === 'chuni' && supportsChuniGlobalUltima(version.value))
+const isOriginalChuni = computed(() => game.value === 'chuni' && version.value === 'original')
 const supportsMaiBanquet = computed(() => game.value === 'mai' && !!maiModule.value?.supportsMaiBanquet(version.value))
 const chuniCnLogoLabel = computed(() => game.value === 'chuni' ? (CHUNI_VERSIONS[version.value]?.cnLabel || '') : '')
 /** 影响舞萌素材清单的 UI 开关（切开关时会补对应的 logo） */
@@ -321,7 +360,7 @@ const maiUi = computed(() => ({
 }))
 /** 当前主题需要哪些素材（由渲染器自己声明，见 chuni.js / mai.js） */
 const themeAssets = computed(() => {
-  if (game.value === 'chuni') return chuniThemeAssets(version.value, { globalUltima: globalUltima.value, useCnLogo: useCnLogo.value })
+  if (game.value === 'chuni') return chuniThemeAssets(version.value, { globalUltima: globalUltima.value, useCnLogo: useCnLogo.value, originalLogoVariant: originalLogoVariant.value })
   const mod = maiModule.value
   return mod ? mod.maiThemeAssets(version.value, maiUi.value) : null
 })
@@ -330,7 +369,7 @@ const maiPalette = computed(() => {
   if (!mod) return []
   return mod.MAI_PALETTES[mod.MAI_VERSIONS[version.value]?.family || 'festival'] || []
 })
-const OLD_CHUNI_VERSIONS = new Set(['amazon', 'amazon-plus', 'crystal', 'crystal-plus', 'paradise', 'paradise-lost'])
+const OLD_CHUNI_VERSIONS = new Set(['original', 'air', 'air-plus', 'star', 'star-plus', 'amazon', 'amazon-plus', 'crystal', 'crystal-plus', 'paradise', 'paradise-lost'])
 // 中二旧版卡一行最多 9 张；舞萌 FESTiVAL 起的整背景版式官方最多 7 列×2 行 = 14 张；
 // 宴会场版式一张图仍固定 10 张
 const songLimit = computed(() => {
@@ -354,7 +393,7 @@ function fontsForTheme() {
   return version.value === 'deradx' ? ['newRodinEB', 'udShinGo', 'kakugo'] : ['newRodinEB', 'udShinGo']
 }
 
-/* 切游戏时把版本切到该游戏的最新版本（列表末项，与中二 mate 默认一致） */
+/* 切游戏时把版本切到该游戏的最新版本（列表末项） */
 watch(game, async (g) => {
   if (g === 'mai') {
     await loadMaiModule()
@@ -382,7 +421,7 @@ watch(globalUltima, (enabled) => {
 
 function addSong() {
   if (songs.length >= songLimit.value) return
-  songs.push({ id: ++songSeq, name: '', artist: '', art: '', artUrlRaw: '', ultima: globalUltima.value, frameIndex: null, banquetLabel: '', banquetBuddy: false })
+  songs.push({ id: ++songSeq, name: '', artist: '', art: '', artUrlRaw: '', ultima: globalUltima.value, frameIndex: null, frameColor: '', banquetLabel: '', banquetBuddy: false })
 }
 function removeSong(id) {
   const i = songs.findIndex((s) => s.id === id)
@@ -522,7 +561,7 @@ function collectText() {
 /** 按当前游戏/版本画到指定画布；预览与导出共用同一段逻辑，保证两边素材一致 */
 function paintTo(ctx) {
   if (game.value === 'chuni') {
-    renderChuni(ctx, { version: version.value, title: title.value, songs: renderSongs.value, credit: credit.value, globalUltima: globalUltima.value, useCnLogo: useCnLogo.value }, imgs)
+    renderChuni(ctx, { version: version.value, title: title.value, songs: renderSongs.value, credit: credit.value, globalUltima: globalUltima.value, useCnLogo: useCnLogo.value, originalLogoVariant: originalLogoVariant.value }, imgs)
     return true
   }
   const mod = maiModule.value
@@ -585,8 +624,8 @@ async function render() {
 }
 
 /* 版本/开关变化：先补该主题素材（切换主题才下载新图）；内容变化只触发重绘 */
-watch([version, globalUltima, banquetMode, useCnLogo, dxLogoVariant, festivalLogoVariant, universeLogoVariant, splashAltBg], () => ensureCurrentTheme())
-watch([version, title, credit, songs, globalUltima, banquetMode, useCnLogo, showBadge, dxLogoVariant, festivalLogoVariant, universeLogoVariant, splashAltBg], scheduleRender, { deep: true })
+watch([version, globalUltima, banquetMode, useCnLogo, dxLogoVariant, festivalLogoVariant, universeLogoVariant, splashAltBg, originalLogoVariant], () => ensureCurrentTheme())
+watch([version, title, credit, songs, globalUltima, banquetMode, useCnLogo, showBadge, dxLogoVariant, festivalLogoVariant, universeLogoVariant, splashAltBg, originalLogoVariant], scheduleRender, { deep: true })
 
 /* ---------- 导出 ---------- */
 async function exportCanvas() {
@@ -910,6 +949,8 @@ select:focus, textarea:focus, input:focus { outline: none; border-color: #7b5cff
 }
 .ug-swatch:hover { transform: scale(1.15); }
 .ug-swatch.on { border-color: #fff; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.25); }
+.ug-custom-color { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: #c4c8d6; }
+.ug-custom-color input[type='color'] { width: 26px; height: 22px; padding: 1px; cursor: pointer; }
 
 .ug-song__text {
   min-height: 30px;
